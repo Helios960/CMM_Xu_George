@@ -1,0 +1,206 @@
+\documentclass[12pt]{article}
+\usepackage{subfiles}
+\input{preamble} 
+\numberwithin{equation}{subsection}
+
+\title{Materials Modelling Homework 4: Randomness and Diffusion}
+\author{George Xu}
+\date{October 30, 2026}
+\usepackage{siunitx}
+\begin{document}
+\maketitle
+
+Note: Sorry if some minor differenceds exist betwene this cnd code. I have not slept due to the amount of hw this week and it is now 7am.
+\subsection*{Problem 1: random numbers}
+
+\subsubsection*{Part a}
+Here, we evaluated the sampling characteristics of pseudorandom numbers on interval $[0,1)$ using \texttt{np.random.default\_rng(42)}. For $N$ generators in $B$ bins of equal width, the chance of specific bin captruing the oujtput is $p=1/B$. So, we can derive the expected occupancy count per bin:
+\[
+μ = \inner*{k} = \frac NB
+\]
+Since $N≫1$ and $p≪1$ as represented by generated indiidual numbers, we use Poisson statistics. The root-mean-square fluctuation is $σₖ = \sqrt{μ} = \sqrt{N/B}$, producing a relative statistical fluctuation of:
+\[
+\frac{σₖ}{μ} = \frac1{\sqrt{μ}} = \sqrt{\frac{B}{N}}
+\]
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.95\linewidth]{p1a_uniform_histograms.pdf}
+    \caption{Histograms of uniform random deviates for $N = 10³$ (top) and $N = 10⁶$ (bottom) across bin counts $B ∈\set{10, 20, 50, 100}$. The dashed red line is expected count $μ = N/B$.}
+    \label{fig:p1a_histograms}
+\end{figure}
+
+The roughness of the histogram profile is controlled directly by the relative sampling fluctuation $1/\sqrt{μ}$. When $N = 1000$, the expected count per bin drops from $μ = 100$ to $μ = 10$ as $B$ increases from $10$ to $100$, producing relative sampling fluctuations between $0.1$ ($10\%$) and $0.3162$ ($31.62\%$). For $B=20$ and $B=50$, the expected counts are $50$ and $20$, corresponding to relative fluctuations of $0.1414$ and $0.2236$. These exceptionally nontrivial deviations produce the rough profiles seen across the top row of Figure~\ref{fig:p1a_histograms}. On the contrary, when $N = 10⁶$, expected bin counts increase to $μ = 1000–100000$. This suppresses the expected relative fluctuations to between $0.0032$ ($0.32\%$) and $0.0100$ ($1.00\%$), with $0.0045$ for $B=20$ and $0.0071$ for $B=50$. This produces flat, smooth histograms, matching the theoretical uniform density.
+
+\subsubsection*{Part b}
+Here, we used the Box-Muller transformation to gen standard Gaussian random numbers frm independent uniform random deviates $u₁,u₂∈(0,1)$ via see (123):
+\[
+z₀ = \sqrt{-2\ln u₁}\cos(2π u₂), \quad z₁ = \sqrt{-2\ln u₁}\sin(2πu₂)
+\]
+The resulting distributions are normalized to probability densities so total area integrates to the standard $1$, allowing comparison witht he standard Gaussian
+\[
+p(x) = \frac{1}{\sqrt{2π}} \exp\paren*{-\frac{x²}{2}}
+\]
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.85\linewidth]{p1b_box_muller.pdf}
+    \caption{Density-normalized histograms of Box-Muller Gaussian deviates for $N = 10⁴$ and $N = 10⁶$ samples overlaid against the target Gaussian distribution.}
+    \label{fig:p1b_box_muller}
+\end{figure}
+
+Bin counts scale with sample size and bin width, while density normalization rescales counts by $1/(N Δx)$, matching the theoretical curve for both sample sizes as per Figure~\ref{fig:p1b_box_muller}.
+
+\newpage
+\subsection*{Problem 2: the 2D random walk}
+
+\subsubsection*{Part a}
+Here, our walker moves on a 2D square lattice with spacing $a=1$. At each step, one of its nearest-neighbors are chosen with equal probability. One unit of time is advanced per step, allowing us to equal step number with elapsed time. Moments are evaluated by averageing over $50000$ indepdnent trajectroeis using seed 2026.
+
+Along the $x$-axis, each step has mean value $\inner*{Δ xᵢ} = 0$ and variance valued $\inner*{(Δ xᵢ)²} = \frac{1}{4}(1)² + \frac{1}{4}(-1)² = 1/2$. Because steps are independent:
+\[
+\inner*{xₙ} = ∑_{i=1}^n \inner*{Δ xᵢ} = 0, \quad \inner*{xₙ²} = ∑_{i=1}^n \inner*{(Δ xᵢ)²} = \frac{1}{2}n = \frac{1}{2}t
+\]
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.85\linewidth]{p2a_walk_moments.pdf}
+    \caption{Averaged first moment $\inner*{xₙ}$ and second moment $\inner*{xₙ²}$ up to $n = 100$.}
+    \label{fig:p2a_moments}
+\end{figure}
+
+The simulated first moment $\inner*{xₙ}$ fluctuates symmetrically around zero within residual noise bounds of $± 0.05$. The second moment $\inner*{xₙ²}$ increases linearly with time, following the theoretical line $\frac{1}{2}t$.
+
+\subsubsection*{Part b}
+The radial squared displacement in two dimensions is $rₙ² = xₙ² + yₙ²$. By planar symmetry, $\inner*{yₙ²} = \inner*{xₙ²} = \frac{1}{2}t$, giving us
+\[
+\inner*{rₙ²} = \inner*{xₙ²} + \inner*{yₙ²} = t
+\]
+In $d$ spatial dimensions, the continuum diffusion relation si:
+\[
+\inner*{r²} = 2dDt
+\]
+For $d = 2$, we get $\inner*{r²} = 4Dt$. We fit the average $\inner*{rₙ²}$ against $t$ using regression.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.65\linewidth]{p2b_diffusive_fit.pdf}
+    \caption{Linear fit of the mean squared displacement $\inner*{rₙ²}$ vs step number $n$ ($t$).}
+    \label{fig:p2b_fit}
+\end{figure}
+
+The linear fit yields:
+\[
+\inner*{rₙ²} = 1.00783 t - 0.20454
+\]
+From the fitted slope, we cn extract the diffusion constant:
+\[
+D = \frac{m}{2d} = \frac{1.00783}{4} = 0.25196~\text{lattice spacings}²/\text{unit time}
+\]
+This closely matches the theoretical lattice value $D = a² / (2d Δ t) = 0.25~\text{lattice spacings}²/\text{unit time}$.
+
+\newpage
+\subsection*{Problem 3: the diffusion equation}
+
+\subsubsection*{Part a}
+We evaluate the variance of the normal distribution centered at $x=0$:
+\[
+ρ(x, t) = \frac{1}{\sqrt{2π σ(t)²}} \exp\paren*{-\frac{x²}{2σ(t)²}}
+\]
+The expected value $\inner*{x(t)²}$ is given by:
+\[
+\inner*{x(t)²} = ∫_{-∞}^∞ x² ρ(x, t)  dx = \frac{1}{\sqrt{2π σ²}} ∫_{-∞}^∞ x ⋅ \paren*{x \exp\paren*{-\frac{x²}{2σ²}}} dx
+\]
+Integrating by parts with $u = x$ ($du = dx$) and $dv = x \exp(-x² / 2σ²) dx$ ($v = -σ² \exp(-x² / 2σ²)$) gives us:
+\[
+∫_{-∞}^∞ x² \exp\paren*{-\frac{x²}{2σ²}} dx = \left[ -x σ² \exp\paren*{-\frac{x²}{2σ²}} \right]_{-∞}^∞ + σ² ∫_{-∞}^∞ \exp\paren*{-\frac{x²}{2σ²}} dx
+\]
+The boundary term vanishes due to exponential decay as $|x| \to ∞$. The remaining integral evaluates to $\sqrt{2π σ²}$. So:
+\[
+\inner*{x(t)²} = \frac{1}{\sqrt{2π σ²}} \paren*{0 + σ² \sqrt{2π σ²}} = σ(t)²
+\]
+Because $\inner*{x(t)} = 0$ by reflection symmetry, so $\text{Var}(x) = \inner*{x²} - \inner*{x}² = σ(t)²$.
+
+\subsubsection*{Part b}
+We solve the 1d diffusion equation $∂ₜ ρ = D ∂_x² ρ$ by finite differences with $D = 2.0$. We set the spatial grid spacing to $Δ x = 0.5$ on the domain $x ∈[-60, 60]$ with zero-flux boundary conditions. To ensure the numerical stability criterion $r = D Δ t / (Δ x)² ≤ 0.5$, we choose $r = 0.40$, which gives the time step:
+\[
+Δ t = \frac{r (Δ x)²}{D} = \frac{0.40 (0.25)}{2.0} = 0.05
+\]
+We set the initial profile is a uniform box centered at $x=0$ spanning $16$ grid intervals (width $W = 8.00$, half-width $a = 4.0$). Normalized to unit area, the initial density is $ρ(x, 0) = 1/8.0 = 0.125$ for $|x| ≤ 4.0$. The computed variance of this discrete initial profile is $σ₀² = 6.0000$.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\linewidth]{p3b_diffusion_snapshots.pdf}
+    \caption{Finite difference profiles at five time values ($t = 2, 10, 25, 50, 80$) compared with fitted unit-area Gaussians with width $σ$ as the only fitted parameter.}
+    \label{fig:p3b_snapshots}
+\end{figure}
+
+Each numerical profile was fitted to a unit-area Gaussian over the spatial range $x ∈[-25, 25]$ (We excluded points outside this range as they hold negligible density). The extracted widths are compared against the continuum prediction $σ²(t) = σ₀² + 2Dt$:
+
+\begin{table}[h]
+\centering
+\caption{Fitted Gaussian widths compared with continuum predictions ($D = 2.0$, $σ₀² = 6.0000$).}
+\label{tab:diffusion_fits}
+\begin{tabular}{ccccc}
+\hline
+\textbf{Snapshot Time} $t$ & \textbf{Fitted} $σ$ & \textbf{Fitted} $σ_{\text{fit}}²$ & \textbf{Predicted} $σ₀² + 2Dt$ & \textbf{Ratio} $σ₀² / (2Dt)$ \\ \hline
+$2.0$  & $3.8602$  & $14.9010$  & $14.0000$  & $0.7500$ \\
+$10.0$ & $6.8028$  & $46.2779$  & $46.0000$  & $0.1500$ \\
+$25.0$ & $10.3033$ & $106.1575$ & $106.0000$ & $0.0600$ \\
+$50.0$ & $14.3637$ & $206.3158$ & $206.0000$ & $0.0300$ \\
+$80.0$ & $18.0667$ & $326.4072$ & $326.0000$ & $0.0187$ \\ \hline
+\end{tabular}
+\end{table}
+
+At the earliest snapshot ($t = 2.0$), the ratio $σ₀² / (2Dt)$ is $0.7500$, meaning the initial condition contributes heavily to the total profile width ($6.00$ out of $14.00$). At this early stage, the profile still retains flat-topped box features with negative kurtosis. Fitting a unit-area normal distribution to this non-Gaussian shape will force the fitted width slightly wider ($σ_{\text{fit}}² = 14.9010$ versus $14.0000$) to accommodate the broad center.
+
+By the latest snapshot ($t = 80.0$), the ratio drops to $σ₀² / (2Dt) = 0.0187$. Here, diffusive broadening dominates the initial variance ($2Dt = 320 ≫ σ₀²$), and the profile converges toward a self-similar Gaussian via the Central Limit Theorem. Minor differences between the fitted widths and $σ₀² + 2Dt$ arise from non-Gaussian higher moments of the initial box profile, finite grid discretization ($Δ x = 0.5$), and domain boundaries, though setting $L = 60$ prevents boundary reflection errors through $t = 80$.
+
+\newpage
+\subsection*{Bonus: Another route to a Gaussian}
+We compare the Box-Muller method against the Central Limit Theorem (Irwin-Hall distribution, $n=12$), which generates standard normal deviates by summing 12 uniform random variables and subtracting 6:
+\[
+z_{\text{CLT}} = ∑_{i=1}^{12} uᵢ - 6
+\]
+Both generators were run for $N = 10⁶$ samples using seed 789.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.85\linewidth]{bonus_gaussian_comparison.pdf}
+    \caption{Histograms of $10⁶$ Gaussian random numbers generated by Box-Muller and CLT methods overlaid against the standard normal density.}
+    \label{fig:bonus_gaussian}
+\end{figure}
+
+WE found that the execution time for $10⁶$ samples was $0.0153~\si{s}$ for Box-Muller and $0.0538~\si{s}$ for the CLT method. A practical difference between them is that the Box-Muller transformation is mathematically exact across the entire real line, while the 12-sample summation is an approximation bounded within the interval $[-6, 6]$, truncating the Gaussian tails.
+
+\subsection*{Bonus: Mixing with excluded volume}
+We simulate particle mixing with excluded volume on a $60 × 40$ lattice using seed 4040. The left third ($x ∈[0, 19]$) is initialized with species A (800 particles) and the right third ($x ∈[40, 59]$) with species B (800 particles), leaving the central third vacant. Periodic boundaries are enforced in $y$, and reflective wall boundaries in $x$. In each attempted move, a particle and a neighboring site are chosen at random. The move is accepted only if the target site is unoccupied. One sweep consists of $1600$ attempted moves.
+
+To validate the model, particle counts and site occupancies were checked at every step:
+\begin{itemize}
+    \item \textbf{Particle Conservation:} The population of each species remained strictly constant throughout the entire simulation ($N_A = 800$, $N_B = 800$).
+    \item \textbf{Single Occupancy:} No lattice site ever held more than one particle ($s(x, y) ∈\set{0, 1, 2}$).
+\end{itemize}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.85\linewidth]{bonus_mixing.pdf}
+    \caption{Column densities $n_A(x)$ and $n_B(x)$ at sweeps $0, 20, 50,$ and $200$ for a single trial (dotted) and averaged over 100 independent trials (solid).}
+    \label{fig:bonus_mixing}
+\end{figure}
+
+A single stochastic trial displays substantial spatial noise in the column density $n(x)$, and averaging over 100 trials smooths away fluctuations, producing the deterministic concentration profile. As the system evolves, the profiles relax toward a uniform column density $n_A = n_B = 800/60 ≈ 13.33~\text{particles/column}$. This approach to uniformity is governed by the continuum diffusion equation $∂ₜ c = D_{\text{eff}} ∂_x² c$ with zero-flux boundary conditions at the walls, mirroring the broadening and relaxation observed in Problem 3.
+
+\subsection*{Contributions}
+I worked independently on the derivations, Python scripts, and numerical fits for all required problems and bonus studies. I did not receive outside help in completing this assignment.
+
+\subsection*{Workload Feedback}
+About 6 hours.
+
+\subsection*{Integrity Affirmation}
+I wrote the solution and the code I am submitting, and I understand it well enough to explain any part of it. Wherever anyone helped me with an idea, an approach, a debugging session, or code, I have acknowledged it in my Contributions section. I did not use generative artificial intelligence, and I did not use solutions from outside this course, including past years' solutions. The Contributions section accurately describes how our group worked.
+\vspace{0.5em}
+
+\noindent\textbf{Signed:} \underline{\makebox[6cm][c]{George Xu}} \quad \textbf{Date:} \underline{\makebox[3.5cm][c]{October 30, 2026}}
+
+\end{document}

@@ -1,0 +1,341 @@
+\documentclass[12pt]{article}
+\usepackage{subfiles}
+\usepackage{booktabs}
+\input{preamble} 
+\numberwithin{equation}{subsection}
+
+\title{Materials Modelling Homework 6: Eigenvalues, Electronic Structure and Materials Data}
+\author{George Xu}
+\date{October 30, 2026}
+\usepackage{siunitx}
+
+\begin{document}
+\maketitle
+
+\subsection*{Problem 1: The Algorithms Inside a DFT Code}
+
+\subsubsection*{Part a: Orthogonalization Error vs. Condition Number}
+For thsi part, we used \texttt{qr\_lab.py} with fixed random seed \texttt{510} (\texttt{np.random.default\_rng(510)}). $12 × 12$ test matrices $A = U Σ V^T$ with prescribed condition numbers $κ ∈ \set{10⁰, 10^3, 10⁶, 10⁹, 10¹²}$ were factored via Classical Gram--Schmidt (\texttt{cgs}), Modified Gram--Schmidt (\texttt{mgs}), and Householder QR (\texttt{house}). Table~\ref{tab:p1a_orth} summarizes the outputted Frobenius-norm orthogonality errors, which was computed as $\norm{Q^T Q - I}_F$:
+
+\begin{table}[h]
+\centering
+\caption{Orthogonality drift across condition numbers $κ$ for three QR algorithms (seed \texttt{510}, $n = 12$)}
+\label{tab:p1a_orth}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{Target $κ$} & \textbf{Measured $κ(A)$} & \textbf{Classical GS (\texttt{cgs})} & \textbf{Modified GS (\texttt{mgs})} & \textbf{Householder (\texttt{house})} \\
+\midrule
+$10⁰$  & $1.00 × 10⁰$  & $8.36 × 10⁻¹⁶$ & $6.92 × 10⁻¹⁶$ & $1.32 × 10⁻¹⁵$ \\
+$10³$  & $1.00 × 10³$  & $1.05 × 10⁻¹¹$ & $5.89 × 10⁻¹⁴$ & $1.74 × 10⁻¹⁵$ \\
+$10⁶$  & $1.00 × 10⁶$  & $3.20 × 10⁻⁶$  & $4.02 × 10⁻¹¹$ & $1.79 × 10⁻¹⁵$ \\
+$10⁹$  & $1.00 × 10⁹$  & $6.00 × 10⁻¹$  & $1.34 × 10⁻⁸$  & $1.56 × 10⁻¹⁵$ \\
+$10¹²$ & $1.00 × 10¹²$ & $2.83 × 10⁰$   & $3.13 × 10⁻⁵$  & $1.84 × 10⁻¹⁵$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+WE can observe that as $κ$ increases, the three methods display different scaling:
+\begin{itemize}
+    \item Classical Gram--Schmidt (\texttt{cgs}): The orthogonality error grows quadratically as $\cal{O}(ε_{\text{mach}}κ³)$, completely losing orthogonality ($\text{Error}≈0.60$) by $κ = 10⁹$.
+    \item Modified Gram--Schmidt (\texttt{mgs}): Error grows linearly as $\cal{O}(ε_{\text{mach}}κ)$, meaning it remains roughly a factor of $κ$ more accurate than \texttt{cgs} and retaining nearly five digits of orthogonality ($3.13 × 10⁻⁵$) at $κ = 10¹²$.
+    \item Householder QR (\texttt{house}): The orthogonality error stays essentially constant near the double-precision machine epsilon ($∼ 1.3\text{--}1.8 × 10⁻¹⁵$) across all twelve orders of magnitude in $κ$.
+\end{itemize}
+
+We know that while classical and modified Gram--Schmidt perform identical arithmetic in exact algebra, \texttt{cgs} computes all projection coefficients $(qᵢ^T aⱼ)$ against the original, unreduced column $aⱼ$ and subtracts them simultaneously. So, we can conclude that when $aⱼ$ is nearly linearly dependent on previous columns, severe catastrophic cancellation shrinks the residual vector without removing the floating-point rounding components along earlier basis vectors, causing orthogonality loss to scale as $\cal{O}(ε_{\text{mach}} κ³)$. Modified Gram--Schmidt delays this degradation to $\cal{O}(ε_{\text{mach}} κ)$ by updating the working vector $v$ sequentially after each individual projection. Specifclaly, reprojecting the already-reduced residual against each subsequent $qᵢ$ immediately damps out the newly introduced rounding errors along those directions. Householder QR avoids subtractive orthogonalization altogether by applying a sequence of exact orthogonal reflection matrices $Hₖ = I - 2uₖ uₖ^T$ directly to $A$. Since each reflection is inherently unitary (up to local rounding error of course), their product $Q = H₁ H₂ \cdots H_n$ preserves orthogonality to $\cal{O}(ε_{\text{mach}})$ regardless of how ill-conditioned the input columns are.
+
+\subsubsection*{Part b: Plain QR Iteration on an $N=8$ Spring Chain}
+Running \texttt{./qr\_lab.py --iterate --N=8} applies plain unshifted QR similarity transformations over 200 sweeps to the $8 × 8$ tridiagonal stiffness matrix $A = \operatorname{tridiag}(-1, 2, -1)$ with $k/m = 1$. On a semi-logarithmic plot of the off-diagonal Frobenius norm $\norm{A_{\text{off}}}_F$ versus sweep count (Figure~\ref{fig:p1b_conv}), the curve forms a straight line after an initial $∼ 15$-sweep transient. We therefore identify linear (i.e. geometric) convergenece governed by the asymptotic eigenvalue ratio $λ₇ / λ₈ ≈ 0.910476$ per sweep.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.48\linewidth]{p1_qr_convergence.pdf}
+    \includegraphics[width=0.48\linewidth]{p1_dispersion.pdf}
+    \caption{Left: Semi-logarithmic decay of the off-diagonal Frobenius norm $\norm{A_{\text{off}}}_F$ during plain QR iteration ($N=8$). Right: Normal-mode angular frequencies $ωⱼ = \sqrt{λⱼ}$ compared with the exact analytical spring-chain dispersion relation.}
+    \label{fig:p1b_conv}
+\end{figure}
+
+At sweep 200 ($\norm{A_{\text{off}}}_F = 6.59 × 10^{-9}$), the sorted diagonal entries match the analytical eigenvalues $λⱼ = 2 - 2\cos\paren*{jπ/(N+1)}$ to better than $5 × 10⁻¹⁵$ across all eight modes (Table~\ref{tab:p1b_eigs}).
+
+\begin{table}[h]
+\centering
+\caption{Converged QR iteration eigenvalues $λⱼ$, exact spring-chain eigenvalues, and normal-mode frequencies $ωⱼ = \sqrt{λⱼ}$ ($N=8$, $k/m=1$).}
+\label{tab:p1b_eigs}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{Mode $j$} & \textbf{QR Iteration $λⱼ$} & \textbf{Exact $λⱼ$} & \textbf{Abs Error $|Δ λⱼ|$} & \textbf{Frequency $ωⱼ$ ($\sqrt{k/m}$)} \\
+\midrule
+1 & 0.12061476 & 0.12061476 & $1.94 × 10⁻¹⁶$ & 0.34729636 \\
+2 & 0.46791111 & 0.46791111 & $5.00 × 10⁻¹⁶$ & 0.68404029 \\
+3 & 1.00000000 & 1.00000000 & $4.44 × 10⁻¹⁶$ & 1.00000000 \\
+4 & 1.65270364 & 1.65270364 & $1.11 × 10⁻¹⁵$ & 1.28557522 \\
+5 & 2.34729636 & 2.34729636 & $4.88 × 10⁻¹⁵$ & 1.53208889 \\
+6 & 3.00000000 & 3.00000000 & $2.66 × 10⁻¹⁵$ & 1.73205081 \\
+7 & 3.53208889 & 3.53208889 & $0.00 × 10⁰$  & 1.87938524 \\
+8 & 3.87938524 & 3.87938524 & $1.78 × 10⁻¹⁵$ & 1.96961551 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The curve $ωⱼ$ versus $j$ (Figure~\ref{fig:p1b_conv}, right) is the acoustic phonon dispersion relation $ω(q)$ of a one-dimensional monatomic lattice, relating vibrational frequency to a discrete wavenumber $qⱼ = jπ/[(N+1)a]$. In the linear low-$j$ (i.e. long-wavelength) limit, it physically describes macroscopic elastic sound waves propagating through the crystal at a constant speed of sound $vₛ = a\sqrt{k/m}$.
+
+\subsubsection*{Part c: Role in Plane-Wave DFT Codes and Real Crystals}
+Inside a plane-wave DFT code like VASP, QR orthogonalization keeps trial Kohn--Sham orbitals orthonormal during self-consistent iterative diagonalization, while shifted QR iteration solves the projected subspace Hamiltonian eigenvalue problems for the electronic band energies. When atoms vibrate in a real crystal rather than as beads on ideal springs, the effective spring constants are supplied by the IFC matrix $Φ_{αβ}(i,j) = ∂³ E / ∂ u_{iα}∂ u_{jβ}$, representing the second derivatives of the Born--Oppenheimer electronic total energy with respect to atomic displacements.
+
+\newpage
+\subsection*{Problem 2: Cutoff Convergence and Band Structure for Silicon}
+
+\subsubsection*{Part a: Plane-Wave Cutoff Convergence Study}
+Static total-energy calculations were executed on Skipjack for primitive diamond silicon (specifications of $Fd\bar{3}m$, No.~227, $\text{NIONS} = 2$) using a fixed $Γ$-centered $6 × 6 × 6$ k-point mesh and tetrahedron smearing (specifically \texttt{ISMEAR = -5}) across six plane-wave cutoffs from $300$ to $550~\si{eV}$ (See data in: Table~\ref{tab:p2a_encut} and Figure~\ref{fig:p2a_encut}).
+
+\begin{table}[h]
+\centering
+\caption{Total energy per atom of diamond silicon versus plane-wave cutoff \texttt{ENCUT} ($Γ$-centered $6× 6× 6$ k-mesh, \texttt{ISMEAR = -5}).}
+\label{tab:p2a_encut}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{\texttt{ENCUT} (eV)} & \textbf{Total Energy (eV)} & \textbf{Energy/Atom (eV/atom)} & \textbf{$|Δ E_{\text{step}}|$ (meV/atom)} & \textbf{$|E - E_{550}|$ (meV/atom)} \\
+\midrule
+300 & $-10.82011076$ & $-5.41005538$ & ---    & 3.0940 \\
+350 & $-10.82425302$ & $-5.41212651$ & 2.0711 & 1.0229 \\
+400 & $-10.82606168$ & $-5.41303084$ & 0.9043 & 0.1185 \\
+450 & $-10.82630452$ & $-5.41315226$ & 0.1214 & 0.0029 \\
+500 & $-10.82626089$ & $-5.41313045$ & 0.0218 & 0.0189 \\
+550 & $-10.82629874$ & $-5.41314937$ & 0.0189 & 0.0000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.72\linewidth]{p2_encut_convergence.pdf}
+    \caption{Total energy per atom of primitive diamond silicon as a function of plane-wave cutoff energy \texttt{ENCUT}.}
+    \label{fig:p2a_encut}
+\end{figure}
+
+After applying a convergence tolerance of $|Δ E| < 1~\si{meV/atom}$ between consecutive cutoffs, the threshold is first met at \texttt{ENCUT = 400 eV} (w/ $0.9043~\si{meV/atom}$) and is tightly converged at \texttt{ENCUT = 450 eV} (w/ $-5.41315226~\si{eV/atom}$, where the step change drops to $0.1214~\si{meV/atom}$ and the offset from $550~\si{eV}$ is $0.0029~\si{meV/atom}$). Naturally, \texttt{ENCUT = 450 eV} was selected to supply the converged ground-state charge density (\texttt{CHGCAR}) for the band structure calculation.
+
+\subsubsection*{Part b: Electronic Band Structure Along $Γ\text{--}X\text{--}W\text{--}K\text{--}Γ\text{--}L$}
+Using the converged \texttt{CHGCAR} from \texttt{ENCUT = 450 eV} with \texttt{ICHARG = 11}, eigenvalues were evaluated along the primitive fcc high-symmetry Brillouin zone path defined in the \texttt{KPOINTS} file below:
+
+\begin{lstlisting}
+k-points along high-symmetry fcc path Gamma-X-W-K-Gamma-L
+20
+Line-mode
+reciprocal
+  0.000  0.000  0.000   ! Gamma
+  0.500  0.000  0.500   ! X
+
+  0.500  0.000  0.500   ! X
+  0.500  0.250  0.750   ! W
+
+  0.500  0.250  0.750   ! W
+  0.375  0.375  0.750   ! K
+
+  0.375  0.375  0.750   ! K
+  0.000  0.000  0.000   ! Gamma
+
+  0.000  0.000  0.000   ! Gamma
+  0.500  0.500  0.500   ! L
+\end{lstlisting}
+
+Linking \texttt{OUTCAR.static} and \texttt{OUTCAR.bands} and running \texttt{aflow --bandgap} produced:
+\begin{itemize}
+    \item Computed PBE Band Gap: $0.6058~\si{eV}$ ($\text{VBT} = -0.0190~\si{eV}$, $\text{CBB} = +0.5868~\si{eV}$, Fermi level $E_F = +5.6506~\si{eV}$).
+    \item Gap Character: \texttt{insulator-indirect} (indirect band gap, with valence-band maximum at $Γ$ and conduction-band minimum along $Γ\text{--}X$).
+    \item Experimental Reference: Experimentally, diamond silicon has an indirect band gap of $1.17~\si{eV}$ near $0~\si{K}$ ($1.12~\si{eV}$ at $300~\si{K}$; C.~Kittel, \emph{Introduction to Solid State Physics}, 8th ed., Wiley, 2005, Ch.~8).
+\end{itemize}
+DFT-PBE, as we observe, substantially underestimates the experimental band gap of silicon ($0.6058~\si{eV}$ versus $1.17~\si{eV}$), reflecting the well-known self-interaction error and missing derivative discontinuity of semilocal generalized gradient functionals.
+
+\newpage
+\subsection*{Problem 3: $\text{Cu}₃\text{Au}$ by Hand}
+
+\subsubsection*{Part a: Meaning of Each \texttt{POSCAR} Section}
+\begin{itemize}
+    \item Title (Line 1): Free-text comment naming the crystal structure or simulation setup.
+    \item Global Scale (Line 2): Uniform scalar multiplier (in $\si{Å}$) applied to all three lattice vectors; if negative, its magnitude specifies the target unit-cell volume in $\si{Å}^3$.
+    \item Lattice Vectors (Lines 3--5): Three Cartesian rows defining the unit-cell basis vectors $\mathbf{a}₁, \mathbf{a}₂, \mathbf{a}₃$ (multiplied by Line 2).
+    \item Element Line (Line 6): Space-separated chemical symbols in the exact order that pseudopotentials are concatenated in \texttt{POTCAR}
+    \item Counts (Line 7): Integers giving the number of atoms belonging to each species on Line 6.
+    \item Coordinate Block (Lines 8+): Coordinate mode (\texttt{Direct} for fractional coordinates $u,v,w$ along $\mathbf{a}₁, \mathbf{a}₂, \mathbf{a}₃$, or \texttt{Cartesian} in $\si{Å}$ scaled by Line 2) followed by atomic positions grouped sequentially by species.
+\end{itemize}
+
+\subsubsection*{Part b: VASP 5 \texttt{POSCAR} for $L1₂$ $\text{Cu}₃\text{Au}$ and Setup Choices}
+Selecting a trial lattice parameter $a_0 = 3.80~\si{Å}$ within $3.75\text{--}3.90~\si{Å}$ for the primitive simple-cubic $Pm\bar{3}m$ (No.~221) cell, we acquire:
+
+\begin{lstlisting}
+Cu3Au L1₂ trial structure (a0 = 3.80 A)
+3.80000000
+  1.00000000  0.00000000  0.00000000
+  0.00000000  1.00000000  0.00000000
+  0.00000000  0.00000000  1.00000000
+Cu Au
+3 1
+Direct
+  0.50000000  0.50000000  0.00000000
+  0.50000000  0.00000000  0.50000000
+  0.00000000  0.50000000  0.50000000
+  0.00000000  0.00000000  0.00000000
+\end{lstlisting}
+
+Because the provided \texttt{POTCAR} concatenates Cu first and Au second, the element line is ordered \texttt{Cu Au} with counts respectively being \texttt{3 1}, placing the three face-centered $3c$ Cu atoms on the first three rows and the corner $1a$ Au atom at $(0,0,0)$ on the fourth row in \texttt{Direct} fractional coordinates.
+
+\subsubsection*{Part c: Structural Relaxation from $+2\%$ Expanded Cell}
+Expanding the trial lattice constant by $+2\%$ gave an initial lattice parameter $a_{\text{init}} = 1.02 × 3.8000 = 3.8760~\si{Å}$ with ideal Wyckoff coordinates, and convergence was reached in 3 ionic steps:
+\begin{itemize}
+    \item Initial and Final Lattice Parameters: $a_{\text{init}} = 3.8760~\si{Å}$ ($+2\%$ expansion from $3.8000~\si{Å}$) relaxed to $a_{\text{final}} = 3.8760 × 0.9764654868305100 = 3.7848~\si{Å}$.
+    \item Cubic Symmetry Verification: The relaxed cell remains cubic $Pm\bar{3}m$. In \texttt{CONTCAR}, all three lattice vectors have identical lengths ($a = b = c = 3.78478~\si{Å}$) and zero off-diagonal components ($α = β = \gamma = 90^\circ$), while all atoms remain at their ideal $1a$ and $3c$ fractional coordinates with zero residual forces.
+    \item Final Energy per Atom: From \texttt{OUTCAR} ($\text{NIONS} = 4$), the zero-smearing total energy is $E_0 = -14.58498507~\si{eV}$, giving \textbf{$-3.646246~\si{eV/atom}$} ($\text{energy without entropy} = -14.58037892~\si{eV}$, or $-3.645095~\si{eV/atom}$).
+\end{itemize}
+
+\newpage
+\subsection*{Problem 4: Prototypes and Decoration}
+
+\subsubsection*{Part a: Automated $L1₂$ Generation vs. Hand-Written \texttt{POSCAR}}
+\texttt{aflow --aflow\_proto=AB3\_cP4\_221\_a\_c:Au:Cu} generated the \texttt{VASP\_POSCAR\_MODE\_EXPLICIT} structure block below:
+
+\begin{lstlisting}
+AuCu_pv/AB3_cP4_221_a_c.AB params=-1 SG=221 [ANRL doi: 10.1016/j.commatsci.2017.01.017 (part 1), doi: 10.1016/j.commatsci.2018.10.043 (part 2)]
+-54.238100
+   1.00000000000000   0.00000000000000   0.00000000000000
+   0.00000000000000   1.00000000000000   0.00000000000000
+   0.00000000000000   0.00000000000000   1.00000000000000
+1 3
+Direct(4) [A1B3]
+   0.00000000000000   0.00000000000000   0.00000000000000  Au
+   0.00000000000000   0.50000000000000   0.50000000000000  Cu_pv
+   0.50000000000000   0.00000000000000   0.50000000000000  Cu_pv
+   0.50000000000000   0.50000000000000   0.00000000000000  Cu_pv
+\end{lstlisting}
+
+Both files similarly define the identical primitive simple-cubic $Pm\bar{3}m$ lattice with orthogonal unit vectors and 4 atoms per cell, placing Au on the corner $1a$ site $(0,0,0)$ and the three Cu atoms on the face-centered $3c$ sites in fractional coordinates.
+
+However, our VASP~5 \texttt{POSCAR} includes an explicit element line (\texttt{Cu Au}) with counts \texttt{3 1} to match the provided \texttt{POTCAR}, whereas \texttt{aflow.in} uses VASP~4 syntax (no element line), orders species alphabetically by prototype slot (\texttt{Au} first, \texttt{Cu} second, counts \texttt{1 3}), and appends PAW labels (\texttt{Au}, \texttt{Cu\_pv}) beside each coordinate. 
+
+Furthermore, our \texttt{POSCAR} uses a positive linear lattice parameter ($a = 3.80~\si{Å}$), while \texttt{aflow.in} uses a negative volume scale (\texttt{-54.238100}, corresponding to $V = 54.2381~\si{Å}^3$, or $a = 3.7853~\si{Å}$).
+
+Finally, both use fractional coordinates, though \texttt{aflow.in} annotates the mode line as \texttt{Direct(4) [A1B3]}.
+
+\subsubsection*{Part b: Prototype Identification from \texttt{MgSiO3.cif}}
+Piping \texttt{MgSiO3.cif} into \texttt{aflow --prototype} identified the prototype label \textbf{\texttt{AB3C\_oC20\_63\_c\_cf\_a}} with internal parameters \texttt{3.1003,3.27443,2.48086,0.077,0.747,0.631,0.936}. The matching reconstruction command and resulting primitive \texttt{POSCAR} are:
+
+\begin{lstlisting}
+aflow --proto=AB3C_oC20_63_c_cf_a:Mg:O:Si 
+--params=3.1003,3.27443,2.48086,0.077,0.747,0.631,0.936
+\end{lstlisting}
+
+\begin{lstlisting}
+MgOSi/AB3C_oC20_63_c_cf_a.ABC 
+params=3.1003,3.27443,2.48086,0.077,0.747,0.631,0.936 SG=63
+1.000000
+   1.55015000000000  -5.07585766450000   0.00000000000000
+   1.55015000000000   5.07585766450000   0.00000000000000
+   0.00000000000000   0.00000000000000   7.69141025800000
+2 6 2
+Direct(10) [A2B6C2]
+   0.92300000000000   0.07700000000000   0.25000000000000  Mg
+   0.07700000000000   0.92300000000000   0.75000000000000  Mg
+   0.25300000000000   0.74700000000000   0.25000000000000  O
+   0.74700000000000   0.25300000000000   0.75000000000000  O
+   0.36900000000000   0.63100000000000   0.93600000000000  O
+   0.63100000000000   0.36900000000000   0.43600000000000  O
+   0.36900000000000   0.63100000000000   0.56400000000000  O
+   0.63100000000000   0.36900000000000   0.06400000000000  O
+   0.00000000000000   0.00000000000000   0.00000000000000  Si
+   0.00000000000000   0.00000000000000   0.50000000000000  Si
+\end{lstlisting}
+
+This phase is orthorhombic post-perovskite $\text{MgSiO}₃$. The prototype label \texttt{AB3C\_oC20\_63\_c\_cf\_a} denotes the $1:3:1$ stoichiometry ordered alphabetically by element (\texttt{A=Mg}, \texttt{B=O}, \texttt{C=Si}), the Pearson symbol \texttt{oC20} (orthorhombic crystal system, C-base-centered Bravais lattice, 20 atoms per conventional cell / 10 atoms per primitive cell), space group $Cmcm$ (No.~63), and the Wyckoff site occupations (\texttt{Mg} on $4c$, \texttt{O} split across $4c$ and $8f$, and \texttt{Si} on $4a$).
+
+\subsubsection*{Part c: Decoration as $\text{CaGeO}₃$ and Aliovalent A-Site Substitution}
+Decorating the same prototype as hypothetical $\text{CaGeO}₃$ via
+\begin{lstlisting}
+aflow --proto=AB3C_oC20_63_c_cf_a:Ca:O:Ge 
+--params=3.1003,3.27443,2.48086,0.077,0.747,0.631,0.936
+\end{lstlisting}
+produces the primitive cell \texttt{POSCAR}:
+
+\begin{lstlisting}
+CaGeO/AB3C_oC20_63_c_cf_a.ABC 
+params=3.1003,3.27443,2.48086,0.077,0.747,0.631,0.936 SG=63
+1.000000
+   1.55015000000000  -5.07585766450000   0.00000000000000
+   1.55015000000000   5.07585766450000   0.00000000000000
+   0.00000000000000   0.00000000000000   7.69141025800000
+2 2 6
+Direct(10) [A2B2C6]
+   0.92300000000000   0.07700000000000   0.25000000000000  Ca
+   0.07700000000000   0.92300000000000   0.75000000000000  Ca
+   0.00000000000000   0.00000000000000   0.00000000000000  Ge
+   0.00000000000000   0.00000000000000   0.50000000000000  Ge
+   0.25300000000000   0.74700000000000   0.25000000000000  O
+   0.74700000000000   0.25300000000000   0.75000000000000  O
+   0.36900000000000   0.63100000000000   0.93600000000000  O
+   0.63100000000000   0.36900000000000   0.43600000000000  O
+   0.36900000000000   0.63100000000000   0.56400000000000  O
+   0.63100000000000   0.36900000000000   0.06400000000000  O
+\end{lstlisting}
+
+Replacing the divalent A-site $\text{Ca}^{2+}$ cation with trivalent aluminum ($\text{Al}^{3+}$) while keeping $ABO₃$ stoichiometry ($\text{AlGeO}₃$) and assuming $\text{Ge}^{4+}$ and $\text{O}^{2-}$ gives a net formal charge per formula unit of:
+\[
+(+3) + (+4) + 3(-2) = +7 - 6 = +1\,e
+\]
+Because the net charge is $+1\,e ≠ 0$, this aliovalent substitution \textbf{does not} balance charge without additional compensation. Restoring charge neutrality requires altering the composition or oxidation states—for example, introducing A-site cation vacancies (i.e. $\text{Al}_{2/3}\square_{1/3}\text{GeO}₃$), co-substituting a trivalent cation such as $\text{Al}^{3+}$ or $\text{Ga}^{3+}$ onto the $\text{Ge}^{4+}$ B-site, incorporating interstitial oxygen (e.g. $\text{AlGeO}_{3.5}$), or reducing $\text{Ge}^{4+}$ to $\text{Ge}^{3+}$.
+
+\newpage
+\subsection*{Problem 5: The Convex Hull}
+
+\subsubsection*{Part a: Group B Binary System (\text{Co--Ti})}
+Analyzing the CHAOS convex hull dataset in \texttt{code/hulls/Co-Ti.csv} identifies four stable intermetallic compounds lying on the $T = 0~\si{K}$ convex hull alongside the pure elemental endpoints $\text{Co}$ ($x_{\text{Ti}} = 0$) and $\text{Ti}$ ($x_{\text{Ti}} = 1$): $\text{TiCo}₃$, $\text{Ti}₃\text{Co}_5$, $\text{TiCo}$, and $\text{Ti}₂\text{Co}$ (See: Table~\ref{tab:p5a_coti} and Figure~\ref{fig:p5_hulls}, left).
+
+\begin{table}[h]
+\centering
+\caption{Thermodynamically stable phases on the $T = 0~\si{K}$ \text{Co--Ti} convex hull from \texttt{Co-Ti.csv}.}
+\label{tab:p5a_coti}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{Formula} & \textbf{$x_{\text{Co}}$} & \textbf{$x_{\text{Ti}}$} & \textbf{$Δ H_f$ (meV/atom)} & \textbf{Space Group} \\
+\midrule
+$\text{Co}$ (ref.)     & 1.000 & 0.000 & $0.00$    & --- \\
+$\text{TiCo}₃$        & 0.750 & 0.250 & $-241.42$ & 221 ($Pm\bar{3}m$) \\
+$\text{Ti}₃\text{Co}_5$ & 0.625 & 0.375 & $-348.09$ & 65 ($Cmmm$) \\
+$\text{TiCo}$          & 0.500 & 0.500 & $-387.07$ & 221 ($Pm\bar{3}m$) \\
+$\text{Ti}₂\text{Co}$ & 0.333 & 0.667 & $-291.83$ & 62 ($Pnma$) \\
+$\text{Ti}$ (ref.)     & 0.000 & 1.000 & $0.00$    & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Examining the metastable phase $\text{Ti}_5\text{Co}₃$ ($x_{\text{Co}} = 0.375$, $x_{\text{Ti}} = 0.625$, space group 193, $Δ H_f = -282.68~\si{meV/atom}$), we observe that its vertical distance above the hull is \textbf{$Δ H_{\text{hull}} = 32.97~\si{meV/atom}$}. At $T = 0~\si{K}$, its lowest-energy equilibrium decomposition mixture lies on the tie-line between $\text{TiCo}$ and $\text{Ti}₂\text{Co}$ with atomic fractions $0.25\,\text{TiCo} + 0.75\,\text{Ti}₂\text{Co}$ (tie-line enthalpy $-315.64~\si{meV/atom}$).
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.49\linewidth]{p5a_coti_hull.pdf}
+    \includegraphics[width=0.49\linewidth]{p5b_aucu_hull.pdf}
+    \caption{Left: $T = 0~\si{K}$ binary convex hull for the Group B \text{Co--Ti} system. Right: \text{Cu--Au} convex hull showing the placement of the Problem~3 relaxed $L1₂$ $\text{Cu}₃\text{Au}$ structure.}
+    \label{fig:p5_hulls}
+\end{figure}
+
+\subsubsection*{Part b: Placement of Problem 3 $\text{Cu}₃\text{Au}$ on the \text{Cu--Au} Hull}
+Using our relaxed $L1₂$ $\text{Cu}₃\text{Au}$ zero-smearing energy from Problem~3(c), $E_{\text{Cu}₃\text{Au}} = -3.646246~\si{eV/atom}$, together with the supplied fcc reference energies $E_{\text{Cu}} = -3.7151~\si{eV/atom}$ and $E_{\text{Au}} = -3.2597~\si{eV/atom}$, the formation enthalpy per atom is:
+\begin{align*}
+    Δ H_f(\text{Cu}₃\text{Au}) &= E_{\text{Cu}₃\text{Au}} - \paren*{\frac{3}{4}E_{\text{Cu}} + \frac{1}{4}E_{\text{Au}}} \\
+    &= -3.646246 - \bigl[0.75(-3.7151) + 0.25(-3.2597)\bigr] \\
+    &= -45.00~\si{meV/atom}
+\end{align*}
+In \texttt{code/hulls/Au-Cu.csv}, the database $L1₂$ $\text{Cu}₃\text{Au}$ entry has $Δ H_f = -36.08~\si{meV/atom}$. Our computed value of $-45.00~\si{meV/atom}$ is \textbf{$8.92~\si{meV/atom}$ more negative than the CHAOS entry, placing it slightly below the plotted hull vertex at $x_{\text{Au}} = 0.25$ (Figure~\ref{fig:p5_hulls}, right).
+
+This lower formation enthalpy does not establish that our relaxed structure is physically more stable than the database entry. Both calculations represent the identical $L1₂$ ($Pm\bar{3}m$) crystal structure, so the $8.92~\si{meV/atom}$ offset stems from differing DFT calculation settings and reference conventions—such as plane-wave cutoff (\texttt{ENCUT}), k-point mesh density, Methfessel--Paxton smearing width, PAW pseudopotential choices, and elemental reference calculations—rather than a distinct lower-energy atomic configuration.
+
+\subsection*{Contributions}
+I worked independently on the numerical linear algebra derivations and \texttt{qr\_lab.py} modifications in Problem~1, the Skipjack VASP cutoff convergence and band-structure calculations for silicon in Problem~2, the manual \texttt{POSCAR} construction and relaxation of $\text{Cu}₃\text{Au}$ in Problem~3, the AFLOW prototype generation and charge-balance analysis in Problem~4, and the \text{Co--Ti} and \text{Cu--Au} convex hull analyses in Problem~5.
+
+\subsection*{Workload Feedback}
+About 8 hours.
+
+\subsection*{Integrity Affirmation}
+I wrote the solution and the code I am submitting, and I understand it well enough to explain any part of it. Wherever anyone helped me with an idea, an approach, a debugging session, or code, I have acknowledged it in my Contributions section. I did not use generative artificial intelligence, and I did not use solutions from outside this course, including past years' solutions. The Contributions section accurately describes how our group worked.
+\vspace{0.5em}
+
+\noindent\textbf{Signed:} \underline{\makebox[6cm][c]{George Xu}} \quad \textbf{Date:} \underline{\makebox[3.5cm][c]{December 2, 2026}}
+
+\end{document}

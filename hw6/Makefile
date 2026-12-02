@@ -1,48 +1,47 @@
 LATEX = xelatex
 LATEXFLAGS = -interaction=nonstopmode -halt-on-error
+PYTHON = python3
 
-REPORT_NAME = HW6
-TEX_SRC = $(REPORT_NAME).tex preamble.tex
+DOC = HW6
+TEX_SRC = $(DOC).tex preamble.tex
 
-DIAGRAMS = p1_qr_convergence.pdf p1_dispersion.pdf \
-           p2_encut_convergence.pdf \
-           p5a_coti_hull.pdf p5b_aucu_hull.pdf
+P1_PLOTS = p1_qr_convergence.pdf p1_dispersion.pdf
+P2_PLOTS = p2_encut_convergence.pdf
+P5_PLOTS = p5a_coti_hull.pdf p5b_aucu_hull.pdf
+PLOTS = $(P1_PLOTS) $(P2_PLOTS) $(P5_PLOTS)
 
-.PHONY: all report plots p1 p2 p5 clean distclean
+HULL_CSVS = Co-Ti.csv Au-Cu.csv
+
+.PHONY: all plots report clean distclean
 
 all: report
 
-# Primary compilation target (two passes for cross-references)
-report: $(REPORT_NAME).pdf
+# Compile the PDF report using XeLaTeX (two passes for cross-references)
+report: $(DOC).pdf
 
-$(REPORT_NAME).pdf: $(TEX_SRC) $(DIAGRAMS)
-	$(LATEX) $(LATEXFLAGS) $(REPORT_NAME).tex
-	$(LATEX) $(LATEXFLAGS) $(REPORT_NAME).tex
+$(DOC).pdf: $(TEX_SRC) $(PLOTS)
+	$(LATEX) $(LATEXFLAGS) $(DOC).tex
+	$(LATEX) $(LATEXFLAGS) $(DOC).tex
 
-# Generate all PDF figures from Python scripts
-plots: $(DIAGRAMS)
+# Generate all figures
+plots: $(PLOTS)
 
-p1_qr_convergence.pdf p1_dispersion.pdf: qr_lab.py
-	python3 qr_lab.py --all --N=8
+# Problem 1: QR orthogonality and spring-chain iteration
+$(P1_PLOTS): qr_lab.py
+	$(PYTHON) qr_lab.py --all --N=8
 
-p2_encut_convergence.pdf: analyze_p2_si.py
-	python3 analyze_p2_si.py
+# Problem 2(a): Silicon ENCUT convergence plot
+$(P2_PLOTS): analyze_p2_si.py
+	$(PYTHON) analyze_p2_si.py
 
-p5a_coti_hull.pdf p5b_aucu_hull.pdf: analyze_p5_hulls.py Co-Ti.csv Au-Cu.csv
-	python3 analyze_p5_hulls.py
+# Problem 5: Co-Ti and Cu-Au convex hull plots
+$(P5_PLOTS): Problem5.py $(HULL_CSVS)
+	$(PYTHON) Problem5.py
 
-# Convenience targets for individual problems
-p1:
-	python3 qr_lab.py --all --N=8
-
-p2:
-	python3 analyze_p2_si.py
-
-p5:
-	python3 analyze_p5_hulls.py
-
+# Remove LaTeX auxiliary files
 clean:
 	rm -f *.aux *.log *.out *.toc *.synctex.gz *.fls *.fdb_latexmk
 
+# Remove all generated artifacts (run before committing to GitHub)
 distclean: clean
-	rm -f $(REPORT_NAME).pdf $(DIAGRAMS)
+	rm -f $(DOC).pdf $(PLOTS)

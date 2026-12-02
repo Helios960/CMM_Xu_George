@@ -1,0 +1,15 @@
+formula,x_Au,x_Cu,hf_meV_atom,distance_hull_meV_atom,on_hull,spacegroup,decomposition
+CuAu,0.5,0.5,-47.76,0.0,True,123,1 CuAu
+CuAu2,0.66667,0.33333,-36.74,0.0,True,139,1 CuAu2
+Cu2Au,0.33333,0.66667,-36.09,3.88,False,63,0.3333 CuAu + 0.6667 Cu3Au
+Cu3Au,0.25,0.75,-36.08,0.0,True,221,1 Cu3Au
+Cu5Au4,0.44444,0.55556,-35.02,10.14,False,139,0.7778 CuAu + 0.2222 Cu3Au
+CuAu3,0.75,0.25,-28.18,0.0,True,47,1 CuAu3
+Cu3Au5,0.625,0.375,-27.76,11.74,False,65,0.75 CuAu2 + 0.25 CuAu
+CuAu4,0.8,0.2,-5.68,16.86,False,87,0.2 Au + 0.8 CuAu3
+Cu3Au2,0.4,0.6,-2.03,41.06,False,43,0.6 CuAu + 0.4 Cu3Au
+Cu4Au5,0.55556,0.44444,1.15,45.24,False,139,0.3333 CuAu2 + 0.6667 CuAu
+Cu7Au6,0.46154,0.53846,1.66,47.63,False,166,0.8462 CuAu + 0.1538 Cu3Au
+Cu7Au,0.125,0.875,2.33,20.37,False,225,0.5 Cu3Au + 0.5 Cu
+Cu2Au3,0.6,0.4,6.06,47.2,False,43,0.6 CuAu2 + 0.4 CuAu
+Cu5Au,0.16667,0.83333,75.69,99.74,False,216,0.6667 Cu3Au + 0.3333 Cu

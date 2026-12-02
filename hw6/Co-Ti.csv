@@ -1,0 +1,15 @@
+formula,x_Co,x_Ti,hf_meV_atom,distance_hull_meV_atom,on_hull,spacegroup,decomposition
+TiCo,0.5,0.5,-387.07,0.0,True,221,1 TiCo
+Ti3Co5,0.625,0.375,-348.09,0.0,True,65,1 Ti3Co5
+Ti6Co7,0.53846,0.46154,-313.84,61.24,False,166,0.3077 Ti3Co5 + 0.6923 TiCo
+TiCo2,0.66667,0.33333,-311.99,0.54,False,194,0.3333 TiCo3 + 0.6667 Ti3Co5
+Ti4Co5,0.55556,0.44444,-300.33,69.41,False,139,0.4444 Ti3Co5 + 0.5556 TiCo
+Ti2Co,0.33333,0.66667,-291.83,0.0,True,62,1 Ti2Co
+Ti5Co3,0.375,0.625,-282.68,32.97,False,193,0.25 TiCo + 0.75 Ti2Co
+Ti2Co3,0.6,0.4,-271.99,83.89,False,43,0.8 Ti3Co5 + 0.2 TiCo
+TiCo3,0.75,0.25,-241.42,0.0,True,221,1 TiCo3
+Ti3Co,0.25,0.75,-196.03,22.85,False,123,0.75 Ti2Co + 0.25 Ti
+Ti4Co,0.2,0.8,-155.99,19.11,False,87,0.6 Ti2Co + 0.4 Ti
+TiCo4,0.8,0.2,-126.72,66.41,False,87,0.2 Co + 0.8 TiCo3
+TiCo5,0.83333,0.16667,-110.69,50.25,False,216,0.3333 Co + 0.6667 TiCo3
+TiCo8,0.88889,0.11111,-79.52,27.77,False,139,0.5556 Co + 0.4444 TiCo3

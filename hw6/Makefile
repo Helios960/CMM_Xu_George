@@ -10,7 +10,8 @@ P2_PLOTS = p2_encut_convergence.pdf
 P5_PLOTS = p5a_coti_hull.pdf p5b_aucu_hull.pdf
 PLOTS = $(P1_PLOTS) $(P2_PLOTS) $(P5_PLOTS)
 
-HULL_CSVS = Co-Ti.csv Au-Cu.csv
+HULL_CSVS = $(wildcard Co-Ti.csv code/hulls/Co-Ti.csv hulls/Co-Ti.csv \
+                       Au-Cu.csv code/hulls/Au-Cu.csv hulls/Au-Cu.csv)
 
 .PHONY: all plots report clean distclean
 
